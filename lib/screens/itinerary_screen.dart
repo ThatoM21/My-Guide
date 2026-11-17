@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../data/itinerary_data.dart';
 import '../theme/app_colors.dart';
+import 'explore_screen.dart';
 
 class ItineraryScreen extends StatefulWidget {
   const ItineraryScreen({super.key});
@@ -12,6 +13,45 @@ class ItineraryScreen extends StatefulWidget {
 }
 
 class _ItineraryScreenState extends State<ItineraryScreen> {
+  bool _loading = true;
+  String? _error;
+
+  @override
+  void initState() {
+    super.initState();
+    _reload();
+  }
+
+  Future<void> _reload() async {
+    try {
+      await ItineraryData.load();
+      if (!mounted) return;
+      setState(() {
+        _loading = false;
+        _error = null;
+      });
+    } catch (error) {
+      if (!mounted) return;
+      setState(() {
+        _loading = false;
+        _error = error.toString();
+      });
+    }
+  }
+
+  Future<void> _run(Future<void> Function() action, String success) async {
+    try {
+      await action();
+      if (!mounted) return;
+      setState(() {});
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(success)));
+    } catch (error) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text(error.toString())),
+      );
+    }
+  }
   // ----------------------------------------------------------
   // ADD DAY DIALOG
   // ----------------------------------------------------------
@@ -131,34 +171,16 @@ class _ItineraryScreenState extends State<ItineraryScreen> {
 
             ElevatedButton(
               onPressed: () {
-                final String name =
-                    nameController.text.trim();
-
-                final String date =
-                    dateController.text.trim();
-
-                if (name.isEmpty) {
-                  return;
-                }
-
-                setState(() {
-                  ItineraryData.addDay(
-                    name,
-                    date.isEmpty
-                        ? 'New Day'
-                        : date,
-                  );
-                });
-
+                final String name = nameController.text.trim();
+                final String date = dateController.text.trim();
+                if (name.isEmpty) return;
                 Navigator.pop(context);
-
-                ScaffoldMessenger.of(context)
-                    .showSnackBar(
-                  const SnackBar(
-                    content: Text(
-                      'New day added.',
-                    ),
+                _run(
+                  () => ItineraryData.addDay(
+                    name,
+                    date.isEmpty ? 'New Day' : date,
                   ),
+                  'New day added.',
                 );
               },
 
@@ -294,33 +316,13 @@ class _ItineraryScreenState extends State<ItineraryScreen> {
 
             ElevatedButton(
               onPressed: () {
-                final String name =
-                    nameController.text.trim();
-
-                final String date =
-                    dateController.text.trim();
-
-                if (name.isEmpty) {
-                  return;
-                }
-
-                setState(() {
-                  ItineraryData.renameDay(
-                    dayIndex,
-                    name,
-                    date,
-                  );
-                });
-
+                final String name = nameController.text.trim();
+                final String date = dateController.text.trim();
+                if (name.isEmpty) return;
                 Navigator.pop(context);
-
-                ScaffoldMessenger.of(context)
-                    .showSnackBar(
-                  const SnackBar(
-                    content: Text(
-                      'Day updated.',
-                    ),
-                  ),
+                _run(
+                  () => ItineraryData.renameDay(dayIndex, name, date),
+                  'Day updated.',
                 );
               },
 
@@ -395,21 +397,10 @@ class _ItineraryScreenState extends State<ItineraryScreen> {
 
             ElevatedButton(
               onPressed: () {
-                setState(() {
-                  ItineraryData.deleteDay(
-                    dayIndex,
-                  );
-                });
-
                 Navigator.pop(context);
-
-                ScaffoldMessenger.of(context)
-                    .showSnackBar(
-                  const SnackBar(
-                    content: Text(
-                      'Day deleted.',
-                    ),
-                  ),
+                _run(
+                  () => ItineraryData.deleteDay(dayIndex),
+                  'Day deleted.',
                 );
               },
 
@@ -432,24 +423,10 @@ class _ItineraryScreenState extends State<ItineraryScreen> {
   // DELETE PLACE
   // ----------------------------------------------------------
 
-  void _deletePlace(
-    int dayIndex,
-    int placeIndex,
-  ) {
-    setState(() {
-      ItineraryData.removePlace(
-        dayIndex,
-        placeIndex,
-      );
-    });
-
-    ScaffoldMessenger.of(context)
-        .showSnackBar(
-      const SnackBar(
-        content: Text(
-          'Place removed from itinerary.',
-        ),
-      ),
+  void _deletePlace(int dayIndex, int placeIndex) {
+    _run(
+      () => ItineraryData.removePlace(dayIndex, placeIndex),
+      'Place removed from itinerary.',
     );
   }
 
@@ -459,6 +436,23 @@ class _ItineraryScreenState extends State<ItineraryScreen> {
 
   @override
   Widget build(BuildContext context) {
+    if (_loading) {
+      return const Scaffold(
+        backgroundColor: AppColors.background,
+        body: Center(child: CircularProgressIndicator()),
+      );
+    }
+    if (_error != null) {
+      return Scaffold(
+        backgroundColor: AppColors.background,
+        body: Center(
+          child: Padding(
+            padding: const EdgeInsets.all(24),
+            child: Text(_error!, style: const TextStyle(color: Colors.white)),
+          ),
+        ),
+      );
+    }
     final days = ItineraryData.days;
 
     return Scaffold(
@@ -809,13 +803,11 @@ class _ItineraryScreenState extends State<ItineraryScreen> {
                         child:
                             OutlinedButton.icon(
                           onPressed: () {
-                            ScaffoldMessenger
-                                .of(context)
-                                .showSnackBar(
-                              const SnackBar(
-                                content: Text(
-                                  'Go to Explore to add places to your itinerary.',
-                                ),
+                            final dayId = days[dayIndex]['id']?.toString();
+                            Navigator.push(
+                              context,
+                              MaterialPageRoute(
+                                builder: (_) => ExploreScreen(itineraryDayId: dayId),
                               ),
                             );
                           },

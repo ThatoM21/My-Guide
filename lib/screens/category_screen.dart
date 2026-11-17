@@ -1,10 +1,11 @@
 import 'package:flutter/material.dart';
 
-import '../data/places.dart';
+import '../services/places_repository.dart';
 import '../theme/app_colors.dart';
+import '../widgets/catalog_image.dart';
 import 'place_details_screen.dart';
 
-class CategoryScreen extends StatelessWidget {
+class CategoryScreen extends StatefulWidget {
   final String category;
 
   const CategoryScreen({
@@ -13,10 +14,40 @@ class CategoryScreen extends StatelessWidget {
   });
 
   @override
+  State<CategoryScreen> createState() => _CategoryScreenState();
+}
+
+class _CategoryScreenState extends State<CategoryScreen> {
+  List<Map<String, dynamic>> _places = [];
+  bool _loading = true;
+  String? _error;
+
+  @override
+  void initState() {
+    super.initState();
+    _load();
+  }
+
+  Future<void> _load() async {
+    try {
+      final places = await PlacesRepository.instance.byCategory(widget.category);
+      if (!mounted) return;
+      setState(() {
+        _places = places;
+        _loading = false;
+      });
+    } catch (error) {
+      if (!mounted) return;
+      setState(() {
+        _error = error.toString();
+        _loading = false;
+      });
+    }
+  }
+
+  @override
   Widget build(BuildContext context) {
-    final categoryPlaces = places.where((place) {
-      return place["category"] == category;
-    }).toList();
+    final categoryPlaces = _places;
 
     return Scaffold(
       backgroundColor: AppColors.background,
@@ -25,10 +56,14 @@ class CategoryScreen extends StatelessWidget {
         backgroundColor: AppColors.background,
         elevation: 0,
         centerTitle: true,
-        title: Text(category),
+        title: Text(widget.category),
       ),
 
-      body: ListView.builder(
+      body: _loading
+          ? const Center(child: CircularProgressIndicator())
+          : _error != null
+              ? Center(child: Text(_error!, style: const TextStyle(color: Colors.white)))
+              : ListView.builder(
         padding: const EdgeInsets.all(16),
         itemCount: categoryPlaces.length,
         itemBuilder: (context, index) {
@@ -46,19 +81,7 @@ class CategoryScreen extends StatelessWidget {
                 Navigator.push(
                   context,
                   MaterialPageRoute(
-                    builder: (_) => PlaceDetailsScreen(
-                      title: place["title"],
-                      location: place["location"],
-                      imageUrl: place["image"],
-                      rating: place["rating"],
-                      category: place["category"],
-                      distance: place["distance"],
-                      description: place["description"],
-                      moreInfo: place["moreInfo"],
-                      openingHours: place["hours"],
-                      latitude: place["lat"],
-                      longitude: place["lng"],
-                    ),
+                    builder: (_) => PlaceDetailsScreen.fromMap(place),
                   ),
                 );
               },
@@ -70,24 +93,10 @@ class CategoryScreen extends StatelessWidget {
                     borderRadius: const BorderRadius.vertical(
                       top: Radius.circular(18),
                     ),
-                    child: Image.asset(
-                      place["image"],
+                    child: CatalogImage(
+                      source: place["image"]?.toString() ?? '',
                       height: 180,
                       width: double.infinity,
-                      fit: BoxFit.cover,
-                      errorBuilder: (_, __, ___) {
-                        return Container(
-                          height: 180,
-                          color: Colors.grey.shade700,
-                          child: const Center(
-                            child: Icon(
-                              Icons.image,
-                              color: Colors.white,
-                              size: 60,
-                            ),
-                          ),
-                        );
-                      },
                     ),
                   ),
 

@@ -1,9 +1,44 @@
 import 'package:flutter/material.dart';
 
+import '../services/places_repository.dart';
 import '../theme/app_colors.dart';
+import '../widgets/catalog_image.dart';
+import 'place_details_screen.dart';
 
-class RestaurantsScreen extends StatelessWidget {
+class RestaurantsScreen extends StatefulWidget {
   const RestaurantsScreen({super.key});
+
+  @override
+  State<RestaurantsScreen> createState() => _RestaurantsScreenState();
+}
+
+class _RestaurantsScreenState extends State<RestaurantsScreen> {
+  List<Map<String, dynamic>> _places = [];
+  bool _loading = true;
+  String? _error;
+
+  @override
+  void initState() {
+    super.initState();
+    _load();
+  }
+
+  Future<void> _load() async {
+    try {
+      final places = await PlacesRepository.instance.byCategory('Restaurant');
+      if (!mounted) return;
+      setState(() {
+        _places = places;
+        _loading = false;
+      });
+    } catch (error) {
+      if (!mounted) return;
+      setState(() {
+        _error = error.toString();
+        _loading = false;
+      });
+    }
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -13,114 +48,55 @@ class RestaurantsScreen extends StatelessWidget {
         backgroundColor: AppColors.background,
         elevation: 0,
         centerTitle: true,
-        iconTheme: const IconThemeData(
-          color: Colors.white,
-        ),
+        iconTheme: const IconThemeData(color: Colors.white),
         title: const Text(
           "Restaurants",
-          style: TextStyle(
-            color: Colors.white,
-            fontWeight: FontWeight.bold,
-          ),
+          style: TextStyle(color: Colors.white, fontWeight: FontWeight.bold),
         ),
       ),
-      body: ListView(
-        padding: const EdgeInsets.all(16),
-        children: const [
-          RestaurantCard(
-            name: "Kream Restaurant",
-            location: "Brooklyn, Pretoria",
-            cuisine: "Fine Dining",
-          ),
-          SizedBox(height: 16),
-          RestaurantCard(
-            name: "Crawdaddy's",
-            location: "Pretoria East",
-            cuisine: "Steak & Seafood",
-          ),
-          SizedBox(height: 16),
-          RestaurantCard(
-            name: "Summit Grill",
-            location: "Menlyn",
-            cuisine: "Grill House",
-          ),
-          SizedBox(height: 16),
-          RestaurantCard(
-            name: "Geet Indian Restaurant",
-            location: "Pretoria",
-            cuisine: "Indian",
-          ),
-        ],
-      ),
-    );
-  }
-}
-
-class RestaurantCard extends StatelessWidget {
-  final String name;
-  final String location;
-  final String cuisine;
-
-  const RestaurantCard({
-    super.key,
-    required this.name,
-    required this.location,
-    required this.cuisine,
-  });
-
-  @override
-  Widget build(BuildContext context) {
-    return Card(
-      color: AppColors.card,
-      shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(20),
-      ),
-      child: Padding(
-        padding: const EdgeInsets.all(18),
-        child: Row(
-          children: [
-            const CircleAvatar(
-              radius: 28,
-              backgroundColor: AppColors.accent,
-              child: Icon(
-                Icons.restaurant,
-                color: Colors.white,
-              ),
-            ),
-            const SizedBox(width: 16),
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(
-                    name,
-                    style: const TextStyle(
-                      color: Colors.white,
-                      fontSize: 18,
-                      fontWeight: FontWeight.bold,
-                    ),
-                  ),
-                  const SizedBox(height: 6),
-                  Text(
-                    location,
-                    style: const TextStyle(
-                      color: Colors.white70,
-                    ),
-                  ),
-                  const SizedBox(height: 4),
-                  Text(
-                    cuisine,
-                    style: const TextStyle(
-                      color: AppColors.accent,
-                      fontWeight: FontWeight.w600,
-                    ),
-                  ),
-                ],
-              ),
-            ),
-          ],
-        ),
-      ),
+      body: _loading
+          ? const Center(child: CircularProgressIndicator())
+          : _error != null
+              ? Center(child: Text(_error!, style: const TextStyle(color: Colors.white)))
+              : ListView.builder(
+                  padding: const EdgeInsets.all(16),
+                  itemCount: _places.length,
+                  itemBuilder: (context, index) {
+                    final place = _places[index];
+                    final cuisine = place['cuisine']?.toString() ?? '';
+                    return Card(
+                      color: AppColors.card,
+                      margin: const EdgeInsets.only(bottom: 16),
+                      child: ListTile(
+                        leading: ClipRRect(
+                          borderRadius: BorderRadius.circular(8),
+                          child: CatalogImage(
+                            source: place['image']?.toString() ?? '',
+                            width: 56,
+                            height: 56,
+                          ),
+                        ),
+                        title: Text(
+                          place['title']?.toString() ?? '',
+                          style: const TextStyle(color: Colors.white, fontWeight: FontWeight.bold),
+                        ),
+                        subtitle: Text(
+                          [
+                            place['location']?.toString() ?? '',
+                            if (cuisine.isNotEmpty) cuisine,
+                          ].join(' · '),
+                          style: const TextStyle(color: Colors.white70),
+                        ),
+                        onTap: () {
+                          Navigator.push(
+                            context,
+                            MaterialPageRoute(builder: (_) => PlaceDetailsScreen.fromMap(place)),
+                          );
+                        },
+                      ),
+                    );
+                  },
+                ),
     );
   }
 }

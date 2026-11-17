@@ -13,6 +13,10 @@ import 'accommodation_screen.dart';
 import 'bucket_list_screen.dart';
 import 'itinerary_screen.dart';
 import 'places_visited_screen.dart';
+import 'safety_information.dart';
+import '../authentication/welcome_screen.dart';
+import '../services/auth_session.dart';
+import '../services/user_api.dart';
 
 class MainScreen extends StatefulWidget {
   const MainScreen({super.key});
@@ -23,12 +27,38 @@ class MainScreen extends StatefulWidget {
 
 class _MainScreenState extends State<MainScreen> {
   int currentIndex = 0;
+  String _displayName = 'MyGuide';
 
   final List<Widget> screens = const [
     HomeScreen(),
     ExploreScreen(),
     FavoritesScreen(),
   ];
+
+  @override
+  void initState() {
+    super.initState();
+    _loadName();
+  }
+
+  Future<void> _loadName() async {
+    try {
+      final user = await UserApi.currentUser();
+      final name = displayNameOf(user);
+      if (!mounted || name.isEmpty) return;
+      setState(() => _displayName = name);
+    } catch (_) {}
+  }
+
+  Future<void> _logout() async {
+    await AuthSession.clear();
+    if (!mounted) return;
+    Navigator.pushAndRemoveUntil(
+      context,
+      MaterialPageRoute(builder: (_) => const WelcomeScreen()),
+      (route) => false,
+    );
+  }
 
   void changePage(int index) {
     if (index == 3) {
@@ -81,9 +111,9 @@ class _MainScreenState extends State<MainScreen> {
                     color: AppColors.card,
                     borderRadius: BorderRadius.circular(22),
                   ),
-                  child: const Row(
+                  child: Row(
                     children: [
-                      CircleAvatar(
+                      const CircleAvatar(
                         radius: 28,
                         backgroundColor: AppColors.accent,
                         child: Icon(
@@ -92,14 +122,14 @@ class _MainScreenState extends State<MainScreen> {
                         ),
                       ),
 
-                      SizedBox(width: 15),
+                      const SizedBox(width: 15),
 
                       Expanded(
                         child: Column(
                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
                             Text(
-                              "Mpho Maleka",
+                              _displayName,
                               style: TextStyle(
                                 color: Colors.white,
                                 fontWeight: FontWeight.bold,
@@ -167,22 +197,10 @@ class _MainScreenState extends State<MainScreen> {
                         color: Colors.white12,
                       ),
 
-                      // Settings
+                      // Safety Information
                       _menuTile(
-                        Icons.settings,
-                        "Settings",
-                      ),
-
-                      // About
-                      _menuTile(
-                        Icons.info_outline,
-                        "About",
-                      ),
-
-                      // Theme
-                      _menuTile(
-                        Icons.dark_mode,
-                        "Theme",
+                        Icons.help_outline,
+                        "Safety Information",
                       ),
 
                       // Logout
@@ -240,6 +258,7 @@ class _MainScreenState extends State<MainScreen> {
             Future.delayed(
               const Duration(milliseconds: 200),
               () {
+                if (!mounted) return;
                 switch (title) {
                   case "Profile":
                     Navigator.push(
@@ -295,14 +314,18 @@ class _MainScreenState extends State<MainScreen> {
                     );
                     break;
 
-                  default:
-                    ScaffoldMessenger.of(context).showSnackBar(
-                      SnackBar(
-                        content: Text(
-                          "$title coming soon",
-                        ),
+                  case "Safety Information":
+                    Navigator.push(
+                      context,
+                      MaterialPageRoute(
+                        builder: (_) => const EmergencyTransportScreen(),
                       ),
                     );
+                    break;
+
+                  case "Logout":
+                    _logout();
+                    break;
                 }
               },
             );

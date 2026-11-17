@@ -1,0 +1,175 @@
+The backend API is fully ready to feed data to the Home Screen. This document will guide you through fetching the logged-in user's data (username, bio, avatar) and displaying it in your Flutter UI.
+
+1. API Endpoint Specification
+To get the current user's profile data, you need to make a GET request to the following endpoint.
+Endpoint: GET /api/users/me/
+Base URL: http://127.0.0.1:8000 (Remember to change this to 10.0.2.2:8000 for Android Emulator, or your local IP for a physical device).
+Required Headers:
+Authorization: Bearer <your_saved_access_token>
+
+Expected JSON Response (200 OK)
+{
+    "id": 5,
+    "username": "pretoria_explorer",
+    "email": "explorer@test.com",
+    "first_name": "Pretoria",
+    "last_name": "Explorer",
+    "bio": "Exploring the beautiful streets of Pretoria!",
+    "avatar": "/media/avatars/my_profile_pic.jpg",
+    "phone_number": "+27123456789"
+}
+
+2.CRITICAL: How to Display the Avatar
+The avatar field in the JSON response is a relative path (e.g., /media/avatars/pic.jpg).
+You cannot pass this directly into Image.network(). You must prepend the Base URL to it.
+
+// If the JSON returns "/media/avatars/pic.jpg"
+String avatarPath = userData['avatar']; 
+String fullImageUrl = 'http://127.0.0.1:8000$avatarPath'; 
+
+// In your UI:
+Image.network(fullImageUrl)
+
+3. Flutter Implementation (Step-by-Step)
+Here is the exact code to integrate this into your Home Screen.
+Step A: Create a User Model
+
+class UserProfile {
+  final String username;
+  final String firstName;
+  final String bio;
+  final String? avatar; // Can be null if they haven't uploaded one
+
+  UserProfile({
+    required this.username,
+    required this.firstName,
+    required this.bio,
+    this.avatar,
+  });
+
+  factory UserProfile.fromJson(Map<String, dynamic> json) {
+    return UserProfile(
+      username: json['username'],
+      firstName: json['first_name'],
+      bio: json['bio'] ?? '',
+      avatar: json['avatar'],
+    );
+  }
+}
+
+Step B: Create the API Fetch Function
+
+import 'dart:convert';
+import 'package:http/http.dart' as http;
+
+Future<UserProfile?> fetchUserProfile(String token) async {
+  final url = Uri.parse('http://127.0.0.1:8000/api/users/me/');
+
+  try {
+    final response = await http.get(
+      url,
+      headers: {
+        'Authorization': 'Bearer $token',
+      },
+    );
+
+    if (response.statusCode == 200) {
+      return UserProfile.fromJson(jsonDecode(response.body));
+    } else if (response.statusCode == 401) {
+      // Token is expired or invalid. Force logout!
+      print("Unauthorized! Token might be expired.");
+      // TODO: Navigate back to Login Screen
+      return null;
+    }
+  } catch (e) {
+    print("Error fetching profile: $e");
+  }
+  return null;
+}
+
+Step C: Display it on the Home Screen (UI Example)
+Use a FutureBuilder to fetch the data when the screen loads, and display the Avatar and Username.
+
+class HomeScreen extends StatefulWidget {
+  final String authToken; // Pass the token from the Login screen
+
+  const HomeScreen({super.key, required this.authToken});
+
+  @override
+  State<HomeScreen> createState() => _HomeScreenState();
+}
+
+class _HomeScreenState extends State<HomeScreen> {
+  late Future<UserProfile?> _profileFuture;
+
+  @override
+  void initState() {
+    super.initState();
+    // Fetch the profile as soon as the screen loads
+    _profileFuture = fetchUserProfile(widget.authToken);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Scaffold(
+      appBar: AppBar(title: const Text("MyGuide Home")),
+      body: FutureBuilder<UserProfile?>(
+        future: _profileFuture,
+        builder: (context, snapshot) {
+          if (snapshot.connectionState == ConnectionState.waiting) {
+            return const Center(child: CircularProgressIndicator());
+          }
+
+          if (snapshot.hasError || !snapshot.hasData) {
+            return const Center(child: Text("Failed to load profile."));
+          }
+
+          final user = snapshot.data!;
+          // Construct the full image URL
+          final String imageUrl = user.avatar != null 
+              ? 'http://127.0.0.1:8000${user.avatar}' 
+              : ''; 
+
+          return SingleChildScrollView(
+            padding: const EdgeInsets.all(20),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                // 1. Display the Avatar
+                CircleAvatar(
+                  radius: 50,
+                  backgroundImage: imageUrl.isNotEmpty 
+                      ? NetworkImage(imageUrl) 
+                      : const AssetImage('assets/default_avatar.png') as ImageProvider,
+                ),
+                const SizedBox(height: 20),
+
+                // 2. Display the Username / Name
+                Text(
+                  "Hello, ${user.firstName}!", // or user.username
+                  style: const TextStyle(fontSize: 24, fontWeight: FontWeight.bold),
+                ),
+                const SizedBox(height: 10),
+
+                // 3. Display the Bio
+                Text(
+                  user.bio,
+                  style: const TextStyle(fontSize: 16, color: Colors.grey),
+                ),
+                
+                // ... Add the rest of your Home Screen content here ...
+              ],
+            ),
+          );
+        },
+      ),
+    );
+  }
+}
+
+4. Troubleshooting Checklist
+If the data isn't showing up, check these 3 things:
+The Token: Are you passing the correct, fresh access token in the header? (Tokens expire after 1 day by default).
+The URL: If you are using the Android Emulator, change 127.0.0.1 to 10.0.2.2. If using a physical phone, change it to your computer's local IP (e.g., 192.168.1.15).
+The Avatar Path: Did you remember to add http://127.0.0.1:8000 in front of the /media/... path?
+

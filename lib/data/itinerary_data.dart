@@ -1,131 +1,137 @@
+import '../services/trips_api.dart';
+
 class ItineraryData {
-  static final List<Map<String, dynamic>> days = [
-    {
-      'day': 'Day 1',
-      'date': 'Pretoria City',
-      'places': [
-        'Union Buildings',
-        'Church Square',
-      ],
-    },
-    {
-      'day': 'Day 2',
-      'date': 'Culture & History',
-      'places': [
-        'Freedom Park',
-        'Ditsong National Museum',
-      ],
-    },
-    {
-      'day': 'Day 3',
-      'date': 'Explore Pretoria',
-      'places': [
-        'Pretoria National Botanical Garden',
-      ],
-    },
-  ];
+  static const tripTitle = 'My Pretoria trip';
+  static String? itineraryId;
+  static List<Map<String, dynamic>> days = [];
 
-  // ----------------------------------------------------------
-  // ADD PLACE
-  // ----------------------------------------------------------
-
-  static void addPlace(String place) {
-    days[0]['places'].add(place);
-  }
-
-  // ----------------------------------------------------------
-  // REMOVE PLACE
-  // ----------------------------------------------------------
-
-  static void removePlace(
-    int dayIndex,
-    int placeIndex,
-  ) {
-    if (dayIndex < 0 ||
-        dayIndex >= days.length) {
+  static Future<void> load() async {
+    final trips = await TripsApi.itineraries();
+    Map<String, dynamic>? mine;
+    for (final trip in trips) {
+      if (trip['title'] == tripTitle) {
+        mine = trip;
+        break;
+      }
+    }
+    mine ??= trips.isEmpty ? null : trips.first;
+    if (mine == null) {
+      itineraryId = null;
+      days = [];
       return;
     }
-
-    final List places =
-        days[dayIndex]['places'];
-
-    if (placeIndex < 0 ||
-        placeIndex >= places.length) {
-      return;
-    }
-
-    places.removeAt(placeIndex);
+    itineraryId = mine['id'].toString();
+    days = _daysFrom(mine['days']);
   }
 
-  // ----------------------------------------------------------
-  // ADD DAY
-  // ----------------------------------------------------------
+  static Future<String> _ensure() async {
+    if (itineraryId == null) await load();
+    if (itineraryId != null) return itineraryId!;
+    final created = await TripsApi.createItinerary(tripTitle);
+    itineraryId = created['id'].toString();
+    days = _daysFrom(created['days']);
+    return itineraryId!;
+  }
 
-  static void addDay(
-    String name,
-    String date,
-  ) {
-    final int dayNumber =
-        days.length + 1;
+  static Future<void> addPlace({
+    required String placeId,
+    String? dayId,
+  }) async {
+    final id = await _ensure();
+    if (days.isEmpty) {
+      await TripsApi.createDay(id, {
+        'day_number': 1,
+        'title': 'Day 1',
+        'notes': 'Pretoria',
+      });
+      await load();
+    }
+    final requested = dayId;
+    final targetDayId = requested != null && days.any((day) => day['id'] == requested)
+        ? requested
+        : days.first['id'].toString();
+    await TripsApi.createItem(id, targetDayId, {'place': placeId});
+    await load();
+  }
 
-    days.add({
-      'day': name,
-      'date': date,
-      'places': <String>[],
+  static Future<void> removePlace(int dayIndex, int placeIndex) async {
+    if (dayIndex < 0 || dayIndex >= days.length) return;
+    final itemIds = days[dayIndex]['itemIds'];
+    if (itemIds is! List || placeIndex < 0 || placeIndex >= itemIds.length) {
+      return;
+    }
+    final id = itineraryId;
+    final dayId = days[dayIndex]['id']?.toString();
+    if (id == null || dayId == null) return;
+    await TripsApi.deleteItem(id, dayId, itemIds[placeIndex].toString());
+    await load();
+  }
+
+  static Future<void> addDay(String name, String date) async {
+    final id = await _ensure();
+    final number = days.fold<int>(0, (highest, day) {
+      final current = day['dayNumber'] as int? ?? 0;
+      return current > highest ? current : highest;
+    }) + 1;
+    await TripsApi.createDay(id, {
+      'day_number': number,
+      'title': name.trim().isEmpty ? 'Day $number' : name.trim(),
+      'notes': date.trim().isEmpty ? 'New Day' : date.trim(),
     });
-
-    // Make sure the day number is used
-    // if the user entered a blank name.
-    if (name.trim().isEmpty) {
-      days.last['day'] =
-          'Day $dayNumber';
-    }
+    await load();
   }
 
-  // ----------------------------------------------------------
-  // RENAME / EDIT DAY
-  // ----------------------------------------------------------
-
-  static void renameDay(
-    int dayIndex,
-    String name,
-    String date,
-  ) {
-    if (dayIndex < 0 ||
-        dayIndex >= days.length) {
-      return;
-    }
-
-    if (name.trim().isEmpty) {
-      return;
-    }
-
-    days[dayIndex]['day'] =
-        name.trim();
-
-    days[dayIndex]['date'] =
-        date.trim().isEmpty
-            ? 'New Day'
-            : date.trim();
+  static Future<void> renameDay(int dayIndex, String name, String date) async {
+    if (dayIndex < 0 || dayIndex >= days.length) return;
+    if (name.trim().isEmpty) return;
+    final id = itineraryId;
+    final dayId = days[dayIndex]['id']?.toString();
+    if (id == null || dayId == null) return;
+    await TripsApi.updateDay(id, dayId, {
+      'title': name.trim(),
+      'notes': date.trim().isEmpty ? 'New Day' : date.trim(),
+    });
+    await load();
   }
 
-  // ----------------------------------------------------------
-  // DELETE DAY
-  // ----------------------------------------------------------
+  static Future<void> deleteDay(int dayIndex) async {
+    if (dayIndex < 0 || dayIndex >= days.length) return;
+    if (days.length <= 1) return;
+    final id = itineraryId;
+    final dayId = days[dayIndex]['id']?.toString();
+    if (id == null || dayId == null) return;
+    await TripsApi.deleteDay(id, dayId);
+    await load();
+  }
 
-  static void deleteDay(
-    int dayIndex,
-  ) {
-    if (dayIndex < 0 ||
-        dayIndex >= days.length) {
-      return;
+  static List<Map<String, dynamic>> _daysFrom(dynamic raw) {
+    if (raw is! List) return [];
+    final mapped = <Map<String, dynamic>>[];
+    for (final day in raw) {
+      if (day is! Map) continue;
+      final names = <String>[];
+      final itemIds = <String>[];
+      final items = day['items'];
+      if (items is List) {
+        for (final item in items) {
+          if (item is! Map) continue;
+          names.add(item['place_name']?.toString() ?? 'Place');
+          itemIds.add(item['id'].toString());
+        }
+      }
+      final title = day['title']?.toString().trim() ?? '';
+      final notes = day['notes']?.toString().trim() ?? '';
+      mapped.add({
+        'id': day['id'].toString(),
+        'dayNumber': day['day_number'] is int
+            ? day['day_number']
+            : int.tryParse('${day['day_number']}') ?? mapped.length + 1,
+        'day': title.isEmpty ? 'Day ${day['day_number']}' : title,
+        'date': notes,
+        'places': names,
+        'itemIds': itemIds,
+      });
     }
-
-    // Always keep at least one day.
-    if (days.length <= 1) {
-      return;
-    }
-
-    days.removeAt(dayIndex);
+    return mapped;
   }
 }

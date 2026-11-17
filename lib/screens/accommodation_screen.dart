@@ -1,37 +1,54 @@
 import 'package:flutter/material.dart';
 import 'package:url_launcher/url_launcher.dart';
 
-import '../data/hotel_data.dart';
-import '../models/hotels.dart';
+import '../services/places_repository.dart';
 import '../theme/app_colors.dart';
+import '../widgets/catalog_image.dart';
+import 'place_details_screen.dart';
 
-class AccommodationScreen extends StatelessWidget {
+class AccommodationScreen extends StatefulWidget {
   const AccommodationScreen({super.key});
 
-  Future<void> _openWebsite(
-    BuildContext context,
-    String website,
-  ) async {
-    final Uri url = Uri.parse(website);
+  @override
+  State<AccommodationScreen> createState() => _AccommodationScreenState();
+}
 
+class _AccommodationScreenState extends State<AccommodationScreen> {
+  List<Map<String, dynamic>> _hotels = [];
+  bool _loading = true;
+  String? _error;
+
+  @override
+  void initState() {
+    super.initState();
+    _load();
+  }
+
+  Future<void> _load() async {
     try {
-      final success = await launchUrl(
-        url,
-        mode: LaunchMode.externalApplication,
-      );
+      final hotels = await PlacesRepository.instance.byCategory('Hotel');
+      if (!mounted) return;
+      setState(() {
+        _hotels = hotels;
+        _loading = false;
+      });
+    } catch (error) {
+      if (!mounted) return;
+      setState(() {
+        _error = error.toString();
+        _loading = false;
+      });
+    }
+  }
 
-      if (!success) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(
-            content: Text("Unable to open website"),
-          ),
-        );
-      }
-    } catch (_) {
+  Future<void> _openWebsite(String website) async {
+    if (website.isEmpty) return;
+    final uri = Uri.tryParse(website);
+    if (uri == null) return;
+    final opened = await launchUrl(uri, mode: LaunchMode.externalApplication);
+    if (!opened && mounted) {
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-          content: Text("Unable to open website"),
-        ),
+        const SnackBar(content: Text("Unable to open website")),
       );
     }
   }
@@ -40,7 +57,6 @@ class AccommodationScreen extends StatelessWidget {
   Widget build(BuildContext context) {
     return Scaffold(
       backgroundColor: AppColors.background,
-
       appBar: AppBar(
         backgroundColor: AppColors.background,
         elevation: 0,
@@ -48,146 +64,72 @@ class AccommodationScreen extends StatelessWidget {
         iconTheme: const IconThemeData(color: Colors.white),
         title: const Text(
           "Accommodation",
-          style: TextStyle(
-            color: Colors.white,
-            fontWeight: FontWeight.bold,
-          ),
+          style: TextStyle(color: Colors.white, fontWeight: FontWeight.bold),
         ),
       ),
-
-      body: ListView.builder(
-        padding: const EdgeInsets.all(16),
-        itemCount: hotels.length,
-        itemBuilder: (context, index) {
-          final Hotel hotel = hotels[index];
-
-          return Card(
-            color: AppColors.card,
-            margin: const EdgeInsets.only(bottom: 20),
-            shape: RoundedRectangleBorder(
-              borderRadius: BorderRadius.circular(20),
-            ),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                ClipRRect(
-                  borderRadius: const BorderRadius.vertical(
-                    top: Radius.circular(20),
-                  ),
-                  child: Image.asset(
-                    hotel.image,
-                    width: double.infinity,
-                    height: 200,
-                    fit: BoxFit.cover,
-                    errorBuilder: (context, error, stackTrace) {
-                      return Container(
-                        width: double.infinity,
-                        height: 200,
-                        color: Colors.grey.shade800,
-                        child: Center(
-                          child: Padding(
-                            padding: const EdgeInsets.all(12),
-                            child: Column(
-                              mainAxisAlignment: MainAxisAlignment.center,
-                              children: [
-                                const Icon(
-                                  Icons.broken_image,
-                                  size: 60,
-                                  color: Colors.white,
-                                ),
-                                const SizedBox(height: 12),
-                                const Text(
-                                  "Image not found",
-                                  style: TextStyle(
-                                    color: Colors.white,
-                                    fontWeight: FontWeight.bold,
-                                  ),
-                                ),
-                                const SizedBox(height: 8),
-                                Text(
-                                  hotel.image,
-                                  textAlign: TextAlign.center,
-                                  style: const TextStyle(
-                                    color: Colors.white70,
-                                    fontSize: 12,
-                                  ),
-                                ),
-                              ],
-                            ),
-                          ),
-                        ),
-                      );
-                    },
-                  ),
-                ),
-
-                Padding(
+      body: _loading
+          ? const Center(child: CircularProgressIndicator())
+          : _error != null
+              ? Center(child: Text(_error!, style: const TextStyle(color: Colors.white)))
+              : ListView.builder(
                   padding: const EdgeInsets.all(16),
-                  child: Column(
-                    crossAxisAlignment:
-                        CrossAxisAlignment.start,
-                    children: [
-                      Text(
-                        hotel.name,
-                        style: const TextStyle(
-                          color: Colors.white,
-                          fontSize: 22,
-                          fontWeight: FontWeight.bold,
-                        ),
-                      ),
-
-                      const SizedBox(height: 8),
-
-                      Row(
-                        children: [
-                          const Icon(
-                            Icons.location_on,
-                            color: Colors.white70,
-                            size: 18,
-                          ),
-                          const SizedBox(width: 8),
-                          Expanded(
-                            child: Text(
-                              hotel.address,
-                              style: const TextStyle(
-                                color: Colors.white70,
+                  itemCount: _hotels.length,
+                  itemBuilder: (context, index) {
+                    final hotel = _hotels[index];
+                    return Card(
+                      color: AppColors.card,
+                      margin: const EdgeInsets.only(bottom: 20),
+                      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
+                      clipBehavior: Clip.antiAlias,
+                      child: InkWell(
+                        onTap: () {
+                          Navigator.push(
+                            context,
+                            MaterialPageRoute(builder: (_) => PlaceDetailsScreen.fromMap(hotel)),
+                          );
+                        },
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            CatalogImage(
+                              source: hotel['image']?.toString() ?? '',
+                              height: 200,
+                              width: double.infinity,
+                            ),
+                            Padding(
+                              padding: const EdgeInsets.all(16),
+                              child: Column(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: [
+                                  Text(
+                                    hotel['title']?.toString() ?? '',
+                                    style: const TextStyle(
+                                      color: Colors.white,
+                                      fontSize: 20,
+                                      fontWeight: FontWeight.bold,
+                                    ),
+                                  ),
+                                  const SizedBox(height: 8),
+                                  Text(
+                                    hotel['location']?.toString() ?? '',
+                                    style: const TextStyle(color: Colors.white70),
+                                  ),
+                                  if ((hotel['website']?.toString() ?? '').isNotEmpty) ...[
+                                    const SizedBox(height: 12),
+                                    TextButton(
+                                      onPressed: () => _openWebsite(hotel['website'].toString()),
+                                      child: const Text('Visit website'),
+                                    ),
+                                  ],
+                                ],
                               ),
                             ),
-                          ),
-                        ],
-                      ),
-
-                      const SizedBox(height: 20),
-
-                      SizedBox(
-                        width: double.infinity,
-                        child: ElevatedButton.icon(
-                          onPressed: () {
-                            _openWebsite(
-                              context,
-                              hotel.website,
-                            );
-                          },
-                          icon: const Icon(Icons.public),
-                          label: const Text("Visit Website"),
-                          style: ElevatedButton.styleFrom(
-                            backgroundColor:
-                                AppColors.accent,
-                            foregroundColor:
-                                Colors.white,
-                            minimumSize:
-                                const Size.fromHeight(50),
-                          ),
+                          ],
                         ),
                       ),
-                    ],
-                  ),
+                    );
+                  },
                 ),
-              ],
-            ),
-          );
-        },
-      ),
     );
   }
 }

@@ -1,8 +1,9 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_map/flutter_map.dart';
+import 'package:geolocator/geolocator.dart';
 import 'package:latlong2/latlong.dart';
 
-import '../data/places.dart';
+import '../services/places_repository.dart';
 import 'place_details_screen.dart';
 
 class FullMapScreen extends StatefulWidget {
@@ -21,6 +22,57 @@ class _FullMapScreenState extends State<FullMapScreen> {
   );
 
   Map<String, dynamic>? selectedPlace;
+  List<Map<String, dynamic>> _places = [];
+  LatLng? _userLocation;
+
+  Future<void> _goToMyLocation() async {
+    try {
+      final enabled = await Geolocator.isLocationServiceEnabled();
+      if (!enabled) {
+        if (!mounted) return;
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text('Turn on location services to see where you are.')),
+        );
+        return;
+      }
+      var permission = await Geolocator.checkPermission();
+      if (permission == LocationPermission.denied) {
+        permission = await Geolocator.requestPermission();
+      }
+      if (permission == LocationPermission.denied ||
+          permission == LocationPermission.deniedForever) {
+        if (!mounted) return;
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text('Location permission is needed to show where you are.')),
+        );
+        return;
+      }
+      final position = await Geolocator.getCurrentPosition();
+      final here = LatLng(position.latitude, position.longitude);
+      if (!mounted) return;
+      setState(() => _userLocation = here);
+      _mapController.move(here, 15);
+    } catch (_) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Could not read your location.')),
+      );
+    }
+  }
+
+  @override
+  void initState() {
+    super.initState();
+    _load();
+  }
+
+  Future<void> _load() async {
+    try {
+      final places = await PlacesRepository.instance.load();
+      if (!mounted) return;
+      setState(() => _places = places);
+    } catch (_) {}
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -48,22 +100,23 @@ class _FullMapScreenState extends State<FullMapScreen> {
               MarkerLayer(
                 markers: [
 
-                  Marker(
-                    point: pretoria,
-                    width: 70,
-                    height: 70,
-                    child: const Icon(
-                      Icons.my_location,
-                      color: Colors.blue,
-                      size: 34,
+                  if (_userLocation != null)
+                    Marker(
+                      point: _userLocation!,
+                      width: 70,
+                      height: 70,
+                      child: const Icon(
+                        Icons.my_location,
+                        color: Colors.blue,
+                        size: 34,
+                      ),
                     ),
-                  ),
 
-                  ...places.map((place) {
+                  ..._places.map((place) {
                     return Marker(
                       point: LatLng(
-                        place["lat"],
-                        place["lng"],
+                        (place["lat"] as num).toDouble(),
+                        (place["lng"] as num).toDouble(),
                       ),
 
                       width: 55,
@@ -252,19 +305,7 @@ class _FullMapScreenState extends State<FullMapScreen> {
                               Navigator.push(
                                 context,
                                 MaterialPageRoute(
-                                 builder: (_) => PlaceDetailsScreen(
-  title: place["title"],
-  location: place["location"],
-  imageUrl: place["image"],
-  rating: place["rating"],
-  category: place["category"],
-  distance: place["distance"],
-  description: place["description"],
-  moreInfo: place["moreInfo"],
-  openingHours: place["hours"],
-  latitude: place["lat"],
-  longitude: place["lng"],
-),
+                                 builder: (_) => PlaceDetailsScreen.fromMap(place),
                                 ),
                               );
                             },
@@ -283,12 +324,7 @@ class _FullMapScreenState extends State<FullMapScreen> {
             bottom: 30,
             child: FloatingActionButton(
               backgroundColor: Colors.white,
-              onPressed: () {
-                _mapController.move(
-                  pretoria,
-                  13,
-                );
-              },
+              onPressed: _goToMyLocation,
               child: const Icon(
                 Icons.my_location,
                 color: Colors.black,

@@ -1,9 +1,11 @@
 import 'package:flutter/material.dart';
-import 'package:latlong2/latlong.dart';
+import 'package:url_launcher/url_launcher.dart';
 
-import 'full_map_screen.dart';
+import '../services/trips_api.dart';
+import '../widgets/catalog_image.dart';
 
 class PlaceDetailsScreen extends StatefulWidget {
+  final String placeId;
   final String title;
   final String location;
   final String imageUrl;
@@ -18,6 +20,7 @@ class PlaceDetailsScreen extends StatefulWidget {
 
   const PlaceDetailsScreen({
     super.key,
+    this.placeId = '',
     required this.title,
     required this.location,
     required this.imageUrl,
@@ -31,12 +34,87 @@ class PlaceDetailsScreen extends StatefulWidget {
     this.longitude = 0,
   });
 
+  factory PlaceDetailsScreen.fromMap(Map<String, dynamic> place) {
+    return PlaceDetailsScreen(
+      placeId: place['id']?.toString() ?? '',
+      title: place['title']?.toString() ?? '',
+      location: place['location']?.toString() ?? '',
+      imageUrl: place['image']?.toString() ?? '',
+      rating: place['rating']?.toString() ?? '',
+      category: place['category']?.toString() ?? '',
+      distance: place['distance']?.toString() ?? '',
+      description: place['description']?.toString() ?? '',
+      moreInfo: place['moreInfo']?.toString() ?? '',
+      openingHours: place['hours']?.toString() ?? '',
+      latitude: (place['lat'] as num?)?.toDouble() ?? 0,
+      longitude: (place['lng'] as num?)?.toDouble() ?? 0,
+    );
+  }
+
   @override
   State<PlaceDetailsScreen> createState() => _PlaceDetailsScreenState();
 }
 
 class _PlaceDetailsScreenState extends State<PlaceDetailsScreen> {
   bool _showMore = false;
+  bool _isFavourite = false;
+
+  @override
+  void initState() {
+    super.initState();
+    _loadFavorite();
+  }
+
+  Future<void> _loadFavorite() async {
+    if (widget.placeId.isEmpty) return;
+    try {
+      final favorites = await TripsApi.favorites();
+      if (!mounted) return;
+      setState(() {
+        _isFavourite = favorites.any((item) => item['place']?.toString() == widget.placeId);
+      });
+    } catch (_) {}
+  }
+
+  Future<void> _toggleFavorite() async {
+    if (widget.placeId.isEmpty) return;
+    try {
+      if (_isFavourite) {
+        await TripsApi.removeFavorite(widget.placeId);
+      } else {
+        await TripsApi.addFavorite(widget.placeId);
+      }
+      if (!mounted) return;
+      setState(() => _isFavourite = !_isFavourite);
+    } catch (error) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(error.toString())));
+    }
+  }
+
+  Future<void> _openDirections() async {
+    final uri = Uri.parse(
+      'https://www.google.com/maps/dir/?api=1&destination=${widget.latitude},${widget.longitude}',
+    );
+    final opened = await launchUrl(uri, mode: LaunchMode.externalApplication);
+    if (!opened && mounted) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Could not open directions.')),
+      );
+    }
+  }
+
+  Future<void> _saveTrip(Future<void> Function() action, String success) async {
+    if (widget.placeId.isEmpty) return;
+    try {
+      await action();
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(success)));
+    } catch (error) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(error.toString())));
+    }
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -51,8 +129,11 @@ class _PlaceDetailsScreenState extends State<PlaceDetailsScreen> {
             iconTheme: const IconThemeData(color: Colors.white),
             actions: [
               IconButton(
-                icon: const Icon(Icons.favorite_border),
-                onPressed: () {},
+                icon: Icon(
+                  _isFavourite ? Icons.favorite : Icons.favorite_border,
+                  color: _isFavourite ? Colors.redAccent : Colors.white,
+                ),
+                onPressed: _toggleFavorite,
               ),
             ],
             flexibleSpace: FlexibleSpaceBar(
@@ -66,21 +147,9 @@ class _PlaceDetailsScreenState extends State<PlaceDetailsScreen> {
               background: Stack(
                 fit: StackFit.expand,
                 children: [
-                  Image.asset(
-                    widget.imageUrl,
+                  CatalogImage(
+                    source: widget.imageUrl,
                     fit: BoxFit.cover,
-                    errorBuilder: (context, error, stackTrace) {
-                      return Container(
-                        color: Colors.grey.shade800,
-                        child: const Center(
-                          child: Icon(
-                            Icons.image,
-                            color: Colors.white54,
-                            size: 60,
-                          ),
-                        ),
-                      );
-                    },
                   ),
                   Container(
                     decoration: const BoxDecoration(
@@ -249,11 +318,32 @@ class _PlaceDetailsScreenState extends State<PlaceDetailsScreen> {
 
                   SizedBox(
                     width: double.infinity,
+                    child: OutlinedButton.icon(
+                      onPressed: () => _saveTrip(
+                        () => TripsApi.addBucketItem(widget.placeId),
+                        'Added to your bucket list.',
+                      ),
+                      icon: const Icon(Icons.star_outline),
+                      label: const Text('Add to bucket list'),
+                    ),
+                  ),
+                  const SizedBox(height: 10),
+                  SizedBox(
+                    width: double.infinity,
+                    child: OutlinedButton.icon(
+                      onPressed: () => _saveTrip(
+                        () => TripsApi.markVisited(widget.placeId),
+                        'Marked as visited.',
+                      ),
+                      icon: const Icon(Icons.check),
+                      label: const Text("I've visited this"),
+                    ),
+                  ),
+                  const SizedBox(height: 10),
+                  SizedBox(
+                    width: double.infinity,
                     child: ElevatedButton.icon(
-                      onPressed: () {
-                        // Navigation will be connected after
-                        // FullMapScreen is updated.
-                      },
+                      onPressed: _openDirections,
                       icon: const Icon(Icons.navigation),
                       label: const Text(
                         "Navigate",
@@ -290,7 +380,6 @@ class _InfoRow extends StatelessWidget {
   final String text;
 
   const _InfoRow({
-    super.key,
     required this.icon,
     required this.iconColor,
     required this.text,

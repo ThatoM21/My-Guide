@@ -1,13 +1,16 @@
 import 'package:flutter/material.dart';
 
-import '../data/places.dart';
 import '../data/itinerary_data.dart';
+import '../services/places_repository.dart';
 import '../theme/app_colors.dart';
+import '../widgets/catalog_image.dart';
 
 import 'place_details_screen.dart';
 
 class ExploreScreen extends StatefulWidget {
-  const ExploreScreen({super.key});
+  const ExploreScreen({super.key, this.itineraryDayId});
+
+  final String? itineraryDayId;
 
   @override
   State<ExploreScreen> createState() => _ExploreScreenState();
@@ -15,6 +18,9 @@ class ExploreScreen extends StatefulWidget {
 
 class _ExploreScreenState extends State<ExploreScreen> {
   String selectedCategory = 'All';
+  List<Map<String, dynamic>> _places = [];
+  bool _loading = true;
+  String? _error;
 
   final List<String> categories = [
     'All',
@@ -26,10 +32,45 @@ class _ExploreScreenState extends State<ExploreScreen> {
   ];
 
   @override
+  void initState() {
+    super.initState();
+    _load();
+  }
+
+  Future<void> _load() async {
+    try {
+      final places = await PlacesRepository.instance.load();
+      if (!mounted) return;
+      setState(() {
+        _places = places;
+        _loading = false;
+      });
+    } catch (error) {
+      if (!mounted) return;
+      setState(() {
+        _error = error.toString();
+        _loading = false;
+      });
+    }
+  }
+
+  @override
   Widget build(BuildContext context) {
+    if (_loading) {
+      return const Scaffold(
+        backgroundColor: AppColors.background,
+        body: Center(child: CircularProgressIndicator()),
+      );
+    }
+    if (_error != null) {
+      return Scaffold(
+        backgroundColor: AppColors.background,
+        body: Center(child: Text(_error!, style: const TextStyle(color: Colors.white))),
+      );
+    }
     final filteredPlaces = selectedCategory == 'All'
-        ? places
-        : places
+        ? _places
+        : _places
             .where(
               (place) => place['category'] == selectedCategory,
             )
@@ -122,27 +163,10 @@ class _ExploreScreenState extends State<ExploreScreen> {
 
                     children: [
                       // IMAGE
-                      Image.asset(
-                        place['image'],
+                      CatalogImage(
+                        source: place['image']?.toString() ?? '',
                         height: 190,
                         width: double.infinity,
-                        fit: BoxFit.cover,
-
-                        errorBuilder:
-                            (context, error, stackTrace) {
-                          return Container(
-                            height: 190,
-                            color: Colors.grey.shade800,
-
-                            child: const Center(
-                              child: Icon(
-                                Icons.image,
-                                color: Colors.white54,
-                                size: 55,
-                              ),
-                            ),
-                          );
-                        },
                       ),
 
                       // INFORMATION
@@ -240,29 +264,38 @@ class _ExploreScreenState extends State<ExploreScreen> {
                                 Expanded(
                                   child:
                                       ElevatedButton.icon(
-                                    onPressed: () {
+                                    onPressed: () async {
                                       final String placeName =
                                           place['title'];
-
-                                      ItineraryData.addPlace(
-                                        placeName,
-                                      );
-
-                                      setState(() {});
-
-                                      ScaffoldMessenger
-                                              .of(context)
-                                          .showSnackBar(
-                                        SnackBar(
-                                          content: Text(
-                                            '$placeName added to your itinerary.',
+                                      try {
+                                        await ItineraryData.addPlace(
+                                          placeId: place['id'].toString(),
+                                          dayId: widget.itineraryDayId,
+                                        );
+                                        if (!context.mounted) return;
+                                        String? dayName;
+                                        for (final day in ItineraryData.days) {
+                                          if (day['id'] == widget.itineraryDayId) {
+                                            dayName = day['day']?.toString();
+                                            break;
+                                          }
+                                        }
+                                        ScaffoldMessenger.of(context).showSnackBar(
+                                          SnackBar(
+                                            content: Text(
+                                              dayName == null || dayName.isEmpty
+                                                  ? '$placeName added to your itinerary.'
+                                                  : '$placeName added to $dayName.',
+                                            ),
+                                            duration: const Duration(seconds: 2),
                                           ),
-                                          duration:
-                                              const Duration(
-                                            seconds: 2,
-                                          ),
-                                        ),
-                                      );
+                                        );
+                                      } catch (error) {
+                                        if (!context.mounted) return;
+                                        ScaffoldMessenger.of(context).showSnackBar(
+                                          SnackBar(content: Text(error.toString())),
+                                        );
+                                      }
                                     },
 
                                     icon: const Icon(
@@ -295,31 +328,7 @@ class _ExploreScreenState extends State<ExploreScreen> {
 
                                       MaterialPageRoute(
                                         builder: (_) =>
-                                            PlaceDetailsScreen(
-                                          title:
-                                              place['title'],
-                                          location:
-                                              place['location'],
-                                          imageUrl:
-                                              place['image'],
-                                          rating:
-                                              place['rating'],
-                                          category:
-                                              place['category'],
-                                          distance:
-                                              place['distance'],
-                                          description:
-                                              place[
-                                                  'description'],
-                                          moreInfo:
-                                              place['moreInfo'],
-                                          openingHours:
-                                              place['hours'],
-                                          latitude:
-                                              place['lat'],
-                                          longitude:
-                                              place['lng'],
-                                        ),
+                                            PlaceDetailsScreen.fromMap(place),
                                       ),
                                     );
                                   },

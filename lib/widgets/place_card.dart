@@ -1,8 +1,10 @@
 import 'package:flutter/material.dart';
 
 import '../screens/place_details_screen.dart';
+import 'catalog_image.dart';
 
 class PlaceCard extends StatelessWidget {
+  final String placeId;
   final String title;
   final String location;
   final String imageUrl;
@@ -18,6 +20,7 @@ class PlaceCard extends StatelessWidget {
 
   const PlaceCard({
     super.key,
+    this.placeId = '',
    required this.title,
    required this.location,
    required this.imageUrl,
@@ -30,6 +33,23 @@ class PlaceCard extends StatelessWidget {
     this.latitude = 0,
     this.longitude = 0,
   });
+
+  factory PlaceCard.fromMap(Map<String, dynamic> place) {
+    return PlaceCard(
+      placeId: place['id']?.toString() ?? '',
+      title: place['title']?.toString() ?? 'No title',
+      location: place['location']?.toString() ?? 'No location',
+      imageUrl: place['image']?.toString() ?? '',
+      rating: place['rating']?.toString() ?? '0',
+      category: place['category']?.toString() ?? 'Unknown',
+      distance: place['distance']?.toString() ?? '',
+      description: place['description']?.toString() ?? '',
+      moreInfo: place['moreInfo']?.toString() ?? '',
+      openingHours: place['hours']?.toString() ?? '',
+      latitude: (place['lat'] as num?)?.toDouble() ?? 0,
+      longitude: (place['lng'] as num?)?.toDouble() ?? 0,
+    );
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -47,21 +67,11 @@ class PlaceCard extends StatelessWidget {
               SizedBox(
                 height: 190,
                 width: double.infinity,
-                child: Image.asset(
-                  imageUrl,
+                child: CatalogImage(
+                  source: imageUrl,
                   fit: BoxFit.cover,
-                  errorBuilder: (context, error, stackTrace) {
-                    return Container(
-                      color: Colors.grey.shade800,
-                      child: const Center(
-                        child: Icon(
-                          Icons.image,
-                          color: Colors.white54,
-                          size: 50,
-                        ),
-                      ),
-                    );
-                  },
+                  height: 190,
+                  width: double.infinity,
                 ),
               ),
 
@@ -206,6 +216,7 @@ class PlaceCard extends StatelessWidget {
                         context,
                         MaterialPageRoute(
                           builder: (context) => PlaceDetailsScreen(
+                            placeId: placeId,
                             title: title,
                             location: location,
                             imageUrl: imageUrl,

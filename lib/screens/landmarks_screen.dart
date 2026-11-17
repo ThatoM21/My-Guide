@@ -1,21 +1,61 @@
 import 'package:flutter/material.dart';
 
-import '../data/places.dart';
+import '../services/places_repository.dart';
+import '../widgets/catalog_image.dart';
 import 'place_details_screen.dart';
 
 
-class LandmarksScreen extends StatelessWidget {
-
+class LandmarksScreen extends StatefulWidget {
   const LandmarksScreen({super.key});
 
+  @override
+  State<LandmarksScreen> createState() => _LandmarksScreenState();
+}
+
+class _LandmarksScreenState extends State<LandmarksScreen> {
+  List<Map<String, dynamic>> _places = [];
+  bool _loading = true;
+  String? _error;
+
+  @override
+  void initState() {
+    super.initState();
+    _load();
+  }
+
+  Future<void> _load() async {
+    try {
+      final places = await PlacesRepository.instance.byCategory('Attraction');
+      if (!mounted) return;
+      setState(() {
+        _places = places;
+        _loading = false;
+      });
+    } catch (error) {
+      if (!mounted) return;
+      setState(() {
+        _error = error.toString();
+        _loading = false;
+      });
+    }
+  }
 
   @override
   Widget build(BuildContext context) {
+    if (_loading) {
+      return const Scaffold(
+        backgroundColor: Color(0xFF18181A),
+        body: Center(child: CircularProgressIndicator()),
+      );
+    }
+    if (_error != null) {
+      return Scaffold(
+        backgroundColor: const Color(0xFF18181A),
+        body: Center(child: Text(_error!, style: const TextStyle(color: Colors.white))),
+      );
+    }
 
-
-    final landmarks = places
-        .where((place) => place["category"] == "Attraction")
-        .toList();
+    final landmarks = _places;
 
 
 
@@ -90,31 +130,7 @@ class LandmarksScreen extends StatelessWidget {
 
                 MaterialPageRoute(
 
-                  builder: (_) => PlaceDetailsScreen(
-
-                    title: place["title"],
-
-                    location: place["location"],
-
-                    imageUrl: place["image"],
-
-                    rating: place["rating"],
-
-                    category: place["category"],
-
-                    distance: place["distance"],
-
-                    description: place["description"],
-
-                    moreInfo: place["moreInfo"],
-
-                    openingHours: place["hours"],
-
-                    latitude: place["lat"],
-
-                    longitude: place["lng"],
-
-                  ),
+                  builder: (_) => PlaceDetailsScreen.fromMap(place),
 
                 ),
 
@@ -160,56 +176,11 @@ class LandmarksScreen extends StatelessWidget {
 
 
 
-                  Image.asset(
-
-                    place["image"],
-
+                  CatalogImage(
+                    source: place["image"]?.toString() ?? '',
                     height: 210,
-
                     width: double.infinity,
-
-                    fit: BoxFit.cover,
-
-
-
-                    errorBuilder:
-                        (context, error, stackTrace) {
-
-
-                      return Container(
-
-
-                        height: 210,
-
-
-                        color: Colors.grey.shade800,
-
-
-
-                        child: const Center(
-
-                          child: Icon(
-
-                            Icons.image,
-
-                            color: Colors.white54,
-
-                            size: 60,
-
-                          ),
-
-                        ),
-
-                      );
-
-
-                    },
-
-
                   ),
-
-
-
 
                   Padding(
 
@@ -628,65 +599,7 @@ class LandmarksScreen extends StatelessWidget {
 
 
                                     builder: (_) =>
-                                        PlaceDetailsScreen(
-
-
-
-                                      title: place["title"],
-
-
-
-                                      location:
-                                          place["location"],
-
-
-
-                                      imageUrl:
-                                          place["image"],
-
-
-
-                                      rating:
-                                          place["rating"],
-
-
-
-                                      category:
-                                          place["category"],
-
-
-
-                                      distance:
-                                          place["distance"],
-
-
-
-                                      description:
-                                          place["description"],
-
-
-
-                                      moreInfo:
-                                          place["moreInfo"],
-
-
-
-                                      openingHours:
-                                          place["hours"],
-
-
-
-                                      latitude:
-                                          place["lat"],
-
-
-
-                                      longitude:
-                                          place["lng"],
-
-
-
-                                    ),
+                                        PlaceDetailsScreen.fromMap(place),
 
 
 

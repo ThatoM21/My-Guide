@@ -1,6 +1,6 @@
 import 'package:flutter/material.dart';
 
-import '../data/places.dart';
+import '../services/places_repository.dart';
 import 'place_card.dart';
 
 class SuggestedPlaces extends StatelessWidget {
@@ -13,32 +13,30 @@ class SuggestedPlaces extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return ListView.separated(
-      controller: scrollController,
-      padding: const EdgeInsets.symmetric(
-        horizontal: 20,
-        vertical: 10,
-      ),
-      itemCount: places.length,
-      separatorBuilder: (context, index) => const SizedBox(
-        height: 16,
-      ),
-      itemBuilder: (context, index) {
-        final place = places[index];
-
-       return PlaceCard(
-  title: place["title"]?.toString() ?? "No title",
-  location: place["location"]?.toString() ?? "No location",
-  imageUrl: place["image"]?.toString() ?? "",
-  rating: place["rating"]?.toString() ?? "0",
-  category: place["category"]?.toString() ?? "Unknown",
-  distance: place["distance"]?.toString() ?? "",
-  description: place["description"]?.toString() ?? "",
-  moreInfo: place["moreInfo"]?.toString() ?? "No information available.",
-  openingHours: place["hours"]?.toString() ?? "",
-  latitude: (place["lat"] as num?)?.toDouble() ?? 0.0,
-  longitude: (place["lng"] as num?)?.toDouble() ?? 0.0,
-);
+    return FutureBuilder<List<Map<String, dynamic>>>(
+      future: PlacesRepository.instance.load(),
+      builder: (context, snapshot) {
+        if (snapshot.connectionState != ConnectionState.done) {
+          return const Center(child: CircularProgressIndicator());
+        }
+        if (snapshot.hasError) {
+          return const Center(
+            child: Text(
+              'Could not load places.',
+              style: TextStyle(color: Colors.white70),
+            ),
+          );
+        }
+        final places = snapshot.data ?? [];
+        return ListView.separated(
+          controller: scrollController,
+          padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 10),
+          itemCount: places.length,
+          separatorBuilder: (context, index) => const SizedBox(height: 16),
+          itemBuilder: (context, index) {
+            return PlaceCard.fromMap(places[index]);
+          },
+        );
       },
     );
   }
