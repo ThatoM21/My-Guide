@@ -21,12 +21,20 @@ The repository contains both the Flutter application and a Django REST API backe
 
 ## 🛠️ Technologies Used
 
-- Flutter and Dart
-- Python and Django
-- Django REST Framework and Simple JWT
-- PostgreSQL and `psycopg2`
-- Google Cloud Vision and local Qwen through Ollama for recognition/guidance
-- Android Studio or Visual Studio Code for development
+![Flutter](https://img.shields.io/badge/Flutter-Framework-02569B?style=for-the-badge&logo=flutter&logoColor=white)
+![Dart](https://img.shields.io/badge/Dart-%5E3.12.1-0175C2?style=for-the-badge&logo=dart&logoColor=white)
+![Python](https://img.shields.io/badge/Python-Backend-3776AB?style=for-the-badge&logo=python&logoColor=white)
+![Django](https://img.shields.io/badge/Django-6.1.2-092E20?style=for-the-badge&logo=django&logoColor=white)
+![Django REST Framework](https://img.shields.io/badge/Django_REST_Framework-3.18.3-A30000?style=for-the-badge)
+![Simple JWT](https://img.shields.io/badge/Simple_JWT-5.5.1-8A2BE2?style=for-the-badge&logo=jsonwebtokens&logoColor=white)
+![PostgreSQL](https://img.shields.io/badge/PostgreSQL-Database-4169E1?style=for-the-badge&logo=postgresql&logoColor=white)
+![psycopg2](https://img.shields.io/badge/psycopg2-2.9.13-4169E1?style=for-the-badge)
+![Google Cloud Vision](https://img.shields.io/badge/Google_Cloud-Vision-4285F4?style=for-the-badge&logo=googlecloud&logoColor=white)
+![Ollama](https://img.shields.io/badge/Ollama-Local_Qwen-6B46C1?style=for-the-badge&logo=ollama&logoColor=white)
+![Android Studio](https://img.shields.io/badge/Android_Studio-IDE-3DDC84?style=for-the-badge&logo=androidstudio&logoColor=white)
+![Visual Studio Code](https://img.shields.io/badge/Visual_Studio_Code-Editor-007ACC?style=for-the-badge)
+
+Versions shown reflect the declarations in `pubspec.yaml` and `requirements.txt`. Google Cloud Vision and Ollama are used for optional recognition and AI guidance.
 
 ## 📁 Project Structure
 
