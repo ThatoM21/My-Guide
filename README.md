@@ -1,16 +1,16 @@
-# MyGuide
+# 🧭 MyGuide
 
-## My Contribution — Database Team
+## 🗄️ My Contribution — Database Team
 
 As a database team member, I connected the PostgreSQL database to Django, ran database migrations, and edited the model definitions in [`tourism/models.py`](tourism/models.py) and [`trips/models.py`](trips/models.py).
 
-## About the Project
+## 📖 About the Project
 
 MyGuide is a Flutter-based tourism and navigation application for visitors exploring Pretoria CBD. It helps users discover attractions, restaurants, historical sites, parks and museums, view useful information, and navigate the city.
 
 The repository contains both the Flutter application and a Django REST API backed by PostgreSQL. Some catalogue content is still stored locally in `lib/data/`; having database models does not mean every screen is connected to an API.
 
-## Main Features
+## ✨ Main Features
 
 - User registration, login and profile management
 - Explore tourist attractions and places of interest
@@ -19,7 +19,7 @@ The repository contains both the Flutter application and a Django REST API backe
 - Safety information
 - Landmark recognition and AI visitor guidance (requires additional services)
 
-## Technologies Used
+## 🛠️ Technologies Used
 
 - Flutter and Dart
 - Python and Django
@@ -28,7 +28,7 @@ The repository contains both the Flutter application and a Django REST API backe
 - Google Cloud Vision and local Qwen through Ollama for recognition/guidance
 - Android Studio or Visual Studio Code for development
 
-## Project Structure
+## 📁 Project Structure
 
 ```text
 My-Guide/
@@ -49,7 +49,7 @@ My-Guide/
 └── .env.example            # Example backend environment variables
 ```
 
-## Setup Instructions
+## 🚀 Setup Instructions
 
 Run the commands below from the repository root unless stated otherwise.
 
@@ -108,7 +108,7 @@ On Windows PowerShell:
 Copy-Item .env.example .env
 ```
 
-**Django does not automatically load `.env` in this project.** `mysite/settings.py` reads the process environment with `os.environ`. Export the variables in the same terminal used to run Django, or configure your IDE to load them. For the supplied shell-compatible example file, macOS/Linux users can use:
+⚠️ **Django does not automatically load `.env` in this project.** `mysite/settings.py` reads the process environment with `os.environ`. Export the variables in the same terminal used to run Django, or configure your IDE to load them. For the supplied shell-compatible example file, macOS/Linux users can use:
 
 ```bash
 set -a
@@ -133,7 +133,7 @@ For the setup below, set `DB_NAME` to **`myguide_dev_scratch`** in `.env` or you
 
 ### 4. Create a fresh database and apply migrations
 
-**Use a brand-new, disposable database.** The tourism/trips models and PostgreSQL contract migration contain draft/scratch-testing warnings. Do not apply this setup to the primary `myguide_db` or an existing populated database without a reviewed migration and backup plan.
+⚠️ **Use a brand-new, disposable database.** The tourism/trips models and PostgreSQL contract migration contain draft/scratch-testing warnings. Do not apply this setup to the primary `myguide_db` or an existing populated database without a reviewed migration and backup plan.
 
 Connect as a PostgreSQL administrator, for example:
 
@@ -158,7 +158,7 @@ python manage.py showmigrations
 
 The checked-in migrations create the user, catalogue and trips tables, apply PostgreSQL-specific contract operations, and seed catalogue data through `trips/0003_seed_catalogue.py`. You do not need to run `makemigrations` for a normal checkout.
 
-**Do not run `database/myguide_db.sql` after this.** It is an alternative SQL-first bootstrap, not an additional migration step. Its header documents the separate disposable-database workflow (`migrate users`, run the SQL once, then `migrate --fake-initial`). Do not mix the two setup paths.
+⚠️ **Do not run `database/myguide_db.sql` after this.** It is an alternative SQL-first bootstrap, not an additional migration step. Its header documents the separate disposable-database workflow (`migrate users`, run the SQL once, then `migrate --fake-initial`). Do not mix the two setup paths.
 
 When deliberately changing model definitions, generate and review migrations before applying them to a scratch database:
 
@@ -217,7 +217,7 @@ Basic backend setup does not configure external recognition services:
 - For landmark recognition, enable Google Cloud Vision for your Google Cloud project and set `GOOGLE_APPLICATION_CREDENTIALS` to the path of a local service-account credentials file. Never commit that file.
 - For local AI guidance, install and run Ollama and make the configured model available. `mysite/settings.py` defaults to `QWEN_BASE_URL=http://127.0.0.1:11434`, `QWEN_MODEL=qwen2.5vl:7b`, `QWEN_API=ollama`, and `QWEN_TIMEOUT=90`. Set these environment variables if your local service differs.
 
-## Development Checks
+## ✅ Development Checks
 
 With the backend environment configured:
 
@@ -235,6 +235,6 @@ flutter test
 
 Historical local database checks and integration limitations are recorded in [`DatabaseTestResults.md`](DatabaseTestResults.md). Those results describe earlier checks, not a guarantee that the current checkout has been tested end to end.
 
-## Project Purpose
+## 🎯 Project Purpose
 
 MyGuide aims to give visitors a simple way to discover and navigate tourist destinations in Pretoria CBD from one application.
